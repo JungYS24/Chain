@@ -1,0 +1,7 @@
+{
+  "name": "Chain.Runtime",
+  "references": [
+    "Chain.Core",
+    "Unity.InputSystem"
+  ]
+}

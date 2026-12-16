@@ -1,0 +1,122 @@
+using UnityEngine;
+using UnityEngine.InputSystem;
+using Chain.Core.Player;
+using Chain.Runtime.Player;
+using Block = Chain.Core.Player.Motor.Block;
+
+namespace Chain.Runtime.Rooms
+{
+    public sealed class MovementCourse : MonoBehaviour
+    {
+        [SerializeField] private MovementSettings _settings;
+        [SerializeField] private Camera _view;
+        private const int Width = 20;
+        private readonly Block[] _blocks =
+        {
+            new Block(-1,0,1,15), new Block(60,0,1,15),
+            new Block(0,-1,24,2), new Block(27,-1,7,2), new Block(37,-1,23,2),
+            new Block(6,1,3,1.6f), new Block(12,1,3,3),
+            new Block(29,1,3,5), new Block(42,1,3,3),
+            new Block(47,1,3,5), new Block(52,1,3,7)
+        };
+        public Keyboard InputDevice { get; set; }
+        public float PlayerX => _motor.X;
+        private Motor _motor;
+        private Transform _hero;
+        private Sprite _pixel;
+        private Texture2D _texture;
+        private bool _jump;
+        private int _axis, _vertical, _room;
+
+        public void Configure(Camera view, MovementSettings settings)
+        {
+            _view = view;
+            _settings = settings;
+        }
+
+        private Transform Draw(string label, float x, float y, float w, float h, Color color, int layer)
+        {
+            var sprite = new GameObject(label).AddComponent<SpriteRenderer>();
+            sprite.sprite = _pixel;
+            sprite.color = color;
+            sprite.sortingOrder = layer;
+            var tr = sprite.transform;
+            tr.SetParent(transform);
+            tr.position = new Vector3(x + w/2, y + h/2);
+            tr.localScale = new Vector3(w,h,1);
+            return tr;
+        }
+
+        private void Start()
+        {
+            _texture = new Texture2D(1,1);
+            _texture.SetPixel(0,0,Color.white);
+            _texture.Apply();
+            _pixel = Sprite.Create(_texture, new Rect(0,0,1,1), Vector2.one * .5f, 1);
+            _view.orthographic = true;
+            _view.clearFlags = CameraClearFlags.SolidColor;
+            _view.backgroundColor = new Color(.025f,.045f,.07f);
+            for (int i=0; i<3; i++)
+            {
+                Draw("Shaft", i*Width,0,Width,12,new Color(.09f,.18f+i*.035f,.24f),-4);
+                for (int j=0; j<5; j++)
+                {
+                    float x = i*Width+j*4+1;
+                    Draw("Pillar",x,0,1,12,new Color(.07f,.13f,.18f),-3);
+                    Draw("Light",x,10,1,.09f,Color.cyan,-2);
+                }
+            }
+            foreach (var b in _blocks)
+            {
+                Draw("Stone", b.Left,b.Bottom,b.Right-b.Left,b.Top-b.Bottom,new Color(.04f,.07f,.1f),0);
+                Draw("Edge", b.Left,b.Top-.09f,b.Right-b.Left,.09f,new Color(.53f,.81f,.76f),1);
+            }
+            _hero = Draw("Runner",0,0,Motor.Radius*2,Motor.Height,new Color(1,.7f,.26f),2);
+            Draw("Eye",Motor.Radius+.06f,.83f,.18f,.15f,Color.black,3).SetParent(_hero,true);
+            Respawn();
+        }
+
+        private void Respawn()
+        {
+            _motor = new Motor(Width*_room+1,1);
+            _jump = false;
+            Place();
+        }
+
+        private void Place()
+        {
+            _hero.position = new Vector3(_motor.X,_motor.Y+Motor.Height/2);
+            _view.transform.position = new Vector3(Width*_room+10,6,-10);
+        }
+
+        private void Update()
+        {
+            float ratio = ((float)Screen.width / Screen.height) / (Width/12f);
+            _view.rect = ratio > 1 ? new Rect((1-1/ratio)/2,0,1/ratio,1)
+                                   : new Rect(0,(1-ratio)/2,1,ratio);
+            _view.orthographicSize = 6;
+            var k = InputDevice ?? Keyboard.current;
+            if (k == null) { _axis = _vertical = 0; return; }
+            _axis = (k.dKey.isPressed ? 1 : 0) - (k.aKey.isPressed ? 1 : 0);
+            _vertical = (k.wKey.isPressed ? 1 : 0) - (k.sKey.isPressed ? 1 : 0);
+            _jump |= k.spaceKey.wasPressedThisFrame;
+            if (k.rKey.wasPressedThisFrame) Respawn();
+            if (_axis != 0) _hero.localScale = new Vector3(_axis*Motor.Radius*2,Motor.Height,1);
+        }
+
+        private void FixedUpdate()
+        {
+            _motor.Step(Time.fixedDeltaTime,_axis,_vertical,_jump,_settings.Movement,_blocks);
+            _jump = false;
+            if (_motor.Injured || _motor.Y < -2) { Respawn(); return; }
+            _room = Mathf.Clamp((int)(_motor.X/Width),0,2);
+            Place();
+        }
+
+        private void OnDestroy()
+        {
+            Destroy(_pixel);
+            Destroy(_texture);
+        }
+    }
+}

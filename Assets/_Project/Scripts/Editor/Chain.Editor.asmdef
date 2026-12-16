@@ -1,0 +1,10 @@
+{
+  "name": "Chain.Editor",
+  "references": [
+    "Chain.Core",
+    "Chain.Runtime"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ]
+}
