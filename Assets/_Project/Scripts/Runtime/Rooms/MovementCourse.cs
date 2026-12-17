@@ -22,7 +22,7 @@ namespace Chain.Runtime.Rooms
         public Keyboard InputDevice { get; set; }
         public float PlayerX => _motor.X;
         private Motor _motor;
-        private Transform _hero;
+        private CreatureRig _hero;
         private Sprite _pixel;
         private Texture2D _texture;
         private bool _jump;
@@ -71,21 +71,22 @@ namespace Chain.Runtime.Rooms
                 Draw("Stone", b.Left,b.Bottom,b.Right-b.Left,b.Top-b.Bottom,new Color(.04f,.07f,.1f),0);
                 Draw("Edge", b.Left,b.Top-.09f,b.Right-b.Left,.09f,new Color(.53f,.81f,.76f),1);
             }
-            _hero = Draw("Runner",0,0,Motor.Radius*2,Motor.Height,new Color(1,.7f,.26f),2);
-            Draw("Eye",Motor.Radius+.06f,.83f,.18f,.15f,Color.black,3).SetParent(_hero,true);
+            _hero = new GameObject("Runner").AddComponent<CreatureRig>();
+            _hero.transform.SetParent(transform,false);
+            _hero.Initialize(_settings,_blocks);
             Respawn();
         }
 
         private void Respawn()
         {
             _motor = new Motor(Width*_room+1,1);
+            _hero.ResetPose(_motor);
             _jump = false;
             Place();
         }
 
         private void Place()
         {
-            _hero.position = new Vector3(_motor.X,_motor.Y+Motor.Height/2);
             _view.transform.position = new Vector3(Width*_room+10,6,-10);
         }
 
@@ -101,7 +102,6 @@ namespace Chain.Runtime.Rooms
             _vertical = (k.wKey.isPressed ? 1 : 0) - (k.sKey.isPressed ? 1 : 0);
             _jump |= k.spaceKey.wasPressedThisFrame;
             if (k.rKey.wasPressedThisFrame) Respawn();
-            if (_axis != 0) _hero.localScale = new Vector3(_axis*Motor.Radius*2,Motor.Height,1);
         }
 
         private void FixedUpdate()
@@ -109,6 +109,7 @@ namespace Chain.Runtime.Rooms
             _motor.Step(Time.fixedDeltaTime,_axis,_vertical,_jump,_settings.Movement,_blocks);
             _jump = false;
             if (_motor.Injured || _motor.Y < -2) { Respawn(); return; }
+            _hero.Pose(_motor,_axis,Time.fixedDeltaTime);
             _room = Mathf.Clamp((int)(_motor.X/Width),0,2);
             Place();
         }

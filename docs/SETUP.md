@@ -54,8 +54,7 @@ macOS 경로: `/Applications/Unity/Hub/Editor/6000.3.11f1/Unity.app/Contents/Too
 ## 6. 협업 규칙
 
 - **같은 씬을 동시에 편집하지 않는다.** 방은 프리팹 단위(`Assets/_Project/Rooms/`)로 나누고 각자 다른 파일을 만진다.
-- `main`에 직접 푸시하지 않고 브랜치 → PR → 상대방이 확인 후 머지.
-- 브랜치 이름: `feat/…`, `fix/…`, `art/…`, `level/…`, `docs/…`
+- 이후 작업은 main 브랜치에서만 진행한다.
 - 새 파일을 추가하면 `.meta`도 함께 커밋한다. `.meta` 없는 에셋, 에셋 없는 `.meta`는 금지.
 - 주 1회 30분 정도 같이 빌드를 플레이하고 다음 주 할 일을 정한다.
 

@@ -64,6 +64,20 @@ namespace Chain.Tests.EditMode
             Assert.Greater(m.Y,1);
         }
 
+        [Test]
+        public void RightFaceBlocksRepeatedLeftInput()
+        {
+            var blocks = new[] { new Block(0,-1,24,2), new Block(6,1,3,1.6f) };
+            var m = new Motor(10,1);
+            for (int i=0;i<20;i++)
+            {
+                m.Step(.02f,-1,1,false,_t,blocks);
+                Assert.GreaterOrEqual(m.X,9+Motor.Radius-.00001f);
+            }
+            Assert.IsTrue(m.Hanging);
+            Assert.Greater(m.Y,1);
+        }
+
         [TestCase(9,true)]
         [TestCase(4,false)]
         public void ImpactDependsOnHeight(float height,bool expected)

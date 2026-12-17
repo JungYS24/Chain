@@ -23,6 +23,8 @@ namespace Chain.Core.Player
         }
 
         public const float Radius = .32f, Height = 1.2f;
+        // Mono에서 좌표 저장과 경계식 계산 사이에 발생하는 반올림 오차를 허용한다.
+        private const float ContactTolerance = .00001f;
         public float X { get; private set; }
         public float Y { get; private set; }
         public bool Grounded { get; private set; }
@@ -46,12 +48,12 @@ namespace Chain.Core.Player
             foreach (var b in blocks)
             {
                 if (Y >= b.Top || Y + Height <= b.Bottom) continue;
-                if (axis > 0 && X <= b.Left - Radius && next >= b.Left - Radius)
+                if (axis > 0 && X <= b.Left - Radius + ContactTolerance && next >= b.Left - Radius)
                 {
                     next = b.Left - Radius;
                     wall = true;
                 }
-                if (axis < 0 && X >= b.Right + Radius && next <= b.Right + Radius)
+                if (axis < 0 && X >= b.Right + Radius - ContactTolerance && next <= b.Right + Radius)
                 {
                     next = b.Right + Radius;
                     wall = true;
@@ -74,7 +76,7 @@ namespace Chain.Core.Player
             next = Y + _velocity * dt;
             foreach (var b in blocks)
             {
-                if (X <= b.Left - Radius || X >= b.Right + Radius) continue;
+                if (X <= b.Left - Radius + ContactTolerance || X >= b.Right + Radius - ContactTolerance) continue;
                 if (_velocity <= 0 && Y >= b.Top && next <= b.Top)
                 {
                     next = b.Top;

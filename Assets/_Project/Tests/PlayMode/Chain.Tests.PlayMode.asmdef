@@ -1,5 +1,5 @@
 {
     "name": "Chain.Tests.PlayMode",
-    "references": ["Chain.Runtime", "Unity.InputSystem"],
+    "references": ["Chain.Core", "Chain.Runtime", "Unity.InputSystem"],
     "optionalUnityReferences": ["TestAssemblies"]
 }
