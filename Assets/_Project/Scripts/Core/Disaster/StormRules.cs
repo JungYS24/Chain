@@ -10,7 +10,7 @@ namespace Chain.Core.Disaster
         public struct Tuning
         {
             public float wind, interval, warning, gravity;
-            public float patrolSpeed, chaseSpeed, sight, alertTime;
+            public float patrolSpeed, chaseSpeed, sight, alertTime, trailSeconds;
         }
 
         public static int Level(Phase p) => p switch {
@@ -19,65 +19,6 @@ namespace Chain.Core.Disaster
         };
 
         public enum Behavior { Patrol, Alert, Chase, Return, Hidden }
-
-        // 한 개체의 활동 범위는 단차가 없는 지면으로 제한한다.
-        public sealed class Hunter
-        {
-            private readonly float _left, _right;
-            private readonly Tuning _t;
-            private float _alert;
-            public float X { get; private set; }
-            public int Facing { get; private set; }
-            public Behavior State { get; private set; }
-
-            public Hunter(float left,float right,Tuning tuning)
-            {
-                _left = left;
-                _right = right;
-                _t = tuning;
-                Reset();
-            }
-
-            public void Reset()
-            {
-                State = Behavior.Patrol;
-                X = (_left+_right)*.5f;
-                Facing = -1;
-                _alert = 0;
-            }
-
-            public bool Step(float dt,int level,float x,float y,bool safe)
-            {
-                if (State == Behavior.Hidden) return false;
-                float distance = Math.Abs(x-X);
-                bool seen = !safe && x>=_left-.35f && x<=_right+.35f &&
-                    y>=.8f && y<3.3f && distance<=_t.sight;
-                if (level>=2) State = Behavior.Return;
-                if (State == Behavior.Return)
-                {
-                    Facing = 1;
-                    X = Math.Min(_right,X+dt*_t.chaseSpeed);
-                    if (X>=_right) State = Behavior.Hidden;
-                    return false;
-                }
-                if (!seen)
-                {
-                    State = Behavior.Patrol;
-                    _alert = 0;
-                    X += Facing*dt*_t.patrolSpeed;
-                    if (X<=_left || X>=_right) Facing *= -1;
-                    X = Math.Max(_left,Math.Min(_right,X));
-                    return false;
-                }
-                Facing = x<X ? -1 : 1;
-                _alert += dt;
-                State = _alert<_t.alertTime ? Behavior.Alert : Behavior.Chase;
-                if (State != Behavior.Chase) return false;
-                X += Facing*Math.Min(distance,_t.chaseSpeed*dt);
-                X = Math.Max(_left,Math.Min(_right,X));
-                return Math.Abs(x-X)<Motor.Radius+.37f && y<1.64f;
-            }
-        }
 
         public struct Debris
         {

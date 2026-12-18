@@ -109,7 +109,7 @@ namespace Chain.Runtime.Rooms
             if (!Application.isEditor || !Application.isBatchMode)
                 _log = new PlaytestLog(_loop.Cycle,directory);
             _weather = gameObject.AddComponent<Chain.Runtime.Disaster.JeyaWeather>();
-            _weather.Initialize(_loop.Cycle,_pixel,_settings.Storm,_blocks);
+            _weather.Initialize(_loop.Cycle,_pixel,_settings.Storm,_loop.Layout,_hero.Disc);
             gameObject.AddComponent<Chain.Runtime.Signs.StormAudio>().Initialize(_loop.Cycle);
             Respawn(_loop.SpawnX);
 #if UNITY_STANDALONE_WIN && !UNITY_EDITOR

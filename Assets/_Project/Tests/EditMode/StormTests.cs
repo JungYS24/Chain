@@ -1,3 +1,4 @@
+using Chain.Core.Creatures;
 using Chain.Core.Disaster;
 using Chain.Core.Player;
 using NUnit.Framework;
@@ -7,34 +8,34 @@ namespace Chain.Tests.EditMode
 {
     public class StormTests
     {
-        private static StormRules.Hunter Hunter() => new StormRules.Hunter(15,23,
-            new StormRules.Tuning { sight=4, alertTime=.8f, patrolSpeed=1, chaseSpeed=4 });
+        private static SurfaceHunter Hunter() => new SurfaceHunter(new HunterMap(new Chain.Core.Rooms.ThanatosJeyaZone(173)),15.5f,23.45f,
+            new StormRules.Tuning { sight=4, alertTime=.8f, patrolSpeed=1, chaseSpeed=4.6f, trailSeconds=8 });
 
         [Test]
         public void AlertBeforeAttackAndRetreatAtSecondSign()
         {
             var h = Hunter();
-            Assert.IsFalse(h.Step(.4f,0,19,1,false));
-            Assert.AreEqual(State.Alert,h.State);
-            Assert.IsTrue(h.Step(.5f,1,19,1,false));
-            Assert.AreEqual(State.Chase,h.State);
-            Assert.IsFalse(h.Step(.02f,2,19,1,false));
-            Assert.AreEqual(State.Return,h.State);
-            Assert.IsFalse(h.Step(2,3,22,1,false));
-            Assert.AreEqual(State.Hidden,h.State);
+            Assert.IsFalse(h.Step(.4f,0,19.5f,1,1.2f,false));
+            Assert.AreEqual(State.Alert,h.Behavior);
+            Assert.IsTrue(h.Step(.5f,1,19.5f,1,1.2f,false));
+            Assert.AreEqual(State.Chase,h.Behavior);
+            Assert.IsFalse(h.Step(.02f,2,19.5f,1,1.2f,false));
+            Assert.AreEqual(State.Return,h.Behavior);
+            Assert.IsFalse(h.Step(2,3,22,1,1.2f,false));
+            Assert.AreEqual(State.Hidden,h.Behavior);
             h.Reset();
-            Assert.AreEqual(State.Patrol,h.State);
+            Assert.AreEqual(State.Patrol,h.Behavior);
         }
 
         [Test]
         public void JumpAndCoverBreakContact()
         {
             var h = Hunter();
-            Assert.IsFalse(h.Step(1,0,19,2,false));
-            Assert.IsFalse(h.Step(.1f,0,19,1,true));
-            Assert.AreEqual(State.Patrol,h.State);
-            Assert.IsFalse(h.Step(.1f,0,19,1,false));
-            Assert.AreEqual(State.Alert,h.State);
+            Assert.IsFalse(h.Step(1,0,19.5f,2,1.2f,false));
+            Assert.IsFalse(h.Step(.1f,0,19.5f,1,1.2f,true));
+            Assert.AreEqual(State.Patrol,h.Behavior);
+            Assert.IsFalse(h.Step(.1f,0,19.5f,1,1.2f,false));
+            Assert.AreEqual(State.Alert,h.Behavior);
         }
 
         [Test]

@@ -21,7 +21,7 @@ namespace Chain.Runtime.Player
         [SerializeField] private Chain.Core.Disaster.StormRules.Tuning _storm = new Chain.Core.Disaster.StormRules.Tuning
         {
             wind=3.1f, interval=1.15f, warning=.82f, gravity=32,
-            patrolSpeed=1.2f, chaseSpeed=4.6f, sight=3.8f, alertTime=.85f
+            patrolSpeed=1.2f, chaseSpeed=4.6f, sight=3.8f, alertTime=.85f, trailSeconds=8
         };
         public Chain.Core.Disaster.StormRules.Tuning Storm => _storm;
         [SerializeField, Min(1)] private float _shaftSpeed = 8;

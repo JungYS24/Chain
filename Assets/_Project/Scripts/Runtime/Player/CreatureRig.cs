@@ -14,6 +14,7 @@ namespace Chain.Runtime.Player
         private static readonly Color Ink = new Color(.09f,.07f,.14f);
         private static readonly Color Glow = new Color(.39f,1f,.91f);
         private Sprite _disc;
+        public Sprite Disc => _disc;
         private Texture2D _map;
         private Vector2 _last;
         private float _face, _cycle, _speed, _impact, _fall, _time, _grip;
