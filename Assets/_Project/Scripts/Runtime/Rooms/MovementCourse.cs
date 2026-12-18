@@ -21,6 +21,7 @@ namespace Chain.Runtime.Rooms
         };
         public Keyboard InputDevice { get; set; }
         public float PlayerX => _motor.X;
+        private SurvivalLoop _loop;
         private Motor _motor;
         private CreatureRig _hero;
         private Sprite _pixel;
@@ -74,12 +75,17 @@ namespace Chain.Runtime.Rooms
             _hero = new GameObject("Runner").AddComponent<CreatureRig>();
             _hero.transform.SetParent(transform,false);
             _hero.Initialize(_settings,_blocks);
-            Respawn();
+            _loop = gameObject.AddComponent<SurvivalLoop>();
+            string path = Application.isBatchMode ? null : System.IO.Path.Combine(Application.persistentDataPath,"chain-cycle.json");
+            _loop.Initialize(_pixel,_settings.Cycle,path);
+            Respawn(_loop.SpawnX);
         }
 
-        private void Respawn()
+        private void Respawn(float x)
         {
-            _motor = new Motor(Width*_room+1,1);
+            _room = Mathf.Clamp((int)(x/Width),0,2);
+            _motor = new Motor(x,1);
+            _axis = _vertical = 0;
             _hero.ResetPose(_motor);
             _jump = false;
             Place();
@@ -97,18 +103,28 @@ namespace Chain.Runtime.Rooms
                                    : new Rect(0,(1-ratio)/2,1,ratio);
             _view.orthographicSize = 6;
             var k = InputDevice ?? Keyboard.current;
+            if (_loop.Advance(Time.deltaTime,new Vector2(_motor.X,_motor.Y),k)) Respawn(_loop.SpawnX);
+            if (_loop.Cycle.Paused) return;
             if (k == null) { _axis = _vertical = 0; return; }
             _axis = (k.dKey.isPressed ? 1 : 0) - (k.aKey.isPressed ? 1 : 0);
             _vertical = (k.wKey.isPressed ? 1 : 0) - (k.sKey.isPressed ? 1 : 0);
             _jump |= k.spaceKey.wasPressedThisFrame;
-            if (k.rKey.wasPressedThisFrame) Respawn();
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if (k.rKey.wasPressedThisFrame) Respawn(Width*_room+1);
+#endif
         }
 
         private void FixedUpdate()
         {
+            if (_loop.Cycle.Paused) return;
             _motor.Step(Time.fixedDeltaTime,_axis,_vertical,_jump,_settings.Movement,_blocks);
             _jump = false;
-            if (_motor.Injured || _motor.Y < -2) { Respawn(); return; }
+            if (_motor.Injured || _motor.Y < -2)
+            {
+                if (!_loop.Invincible) _loop.Cycle.Die();
+                else if (_motor.Y < -2) Respawn(Width*_room+1);
+                return;
+            }
             _hero.Pose(_motor,_axis,Time.fixedDeltaTime);
             _room = Mathf.Clamp((int)(_motor.X/Width),0,2);
             Place();
