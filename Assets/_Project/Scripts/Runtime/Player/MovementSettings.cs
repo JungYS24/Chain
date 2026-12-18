@@ -24,6 +24,8 @@ namespace Chain.Runtime.Player
             patrolSpeed=1.2f, chaseSpeed=4.6f, sight=3.8f, alertTime=.85f
         };
         public Chain.Core.Disaster.StormRules.Tuning Storm => _storm;
+        [SerializeField, Min(1)] private float _shaftSpeed = 8;
+        public float ShaftSpeed => _shaftSpeed;
         public Motor.Tuning Movement => _movement;
     }
 }

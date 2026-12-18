@@ -26,6 +26,7 @@ namespace Chain.Runtime.Rooms
         private bool _saveError;
         private GUIStyle _label;
         private Font _font;
+        internal Font LabelFont => _font;
         private Color _veil;
         public SurvivalCycle Cycle { get; private set; }
         public static int ShelterAt(float x,float y)

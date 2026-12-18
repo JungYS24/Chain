@@ -95,7 +95,7 @@ namespace Chain.Core.Rooms
 
         public ThanatosJeyaZone(int seed)
         {
-            int size = 2, sites = 0;
+            int size = RoomRoutes.Rows+1, sites = 0;
             for (int i=0;i<Count;i++)
             {
                 size += Plans[i][0].Length;
@@ -111,8 +111,10 @@ namespace Chain.Core.Rooms
         {
             Seed = seed;
             int n = 0, s = 0;
-            Blocks[n++] = new Block(-1,0,1,15);
-            Blocks[n++] = new Block(Count*Width,0,1,15);
+            Blocks[n++] = new Block(-1,0,1,15,false);
+            Blocks[n++] = new Block(Count*Width,0,1,15,false);
+            for (int row=1;row<RoomRoutes.Rows;row++)
+                Blocks[n++] = new Block(row*RoomRoutes.Columns*Width-.08f,0,.16f,15,false);
             for (int i=0;i<Count;i++)
             {
                 int origin = i*Width;

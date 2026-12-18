@@ -15,12 +15,14 @@ namespace Chain.Tests.EditMode
             return false;
         }
 
-        private static void Traverse(Zone zone,int direction)
+        private static void Traverse(Zone zone,int direction,int row)
         {
             var t = new Motor.Tuning { speed=7,jump=12,gravity=28,climb=4,
                 grace=.1f,buffer=.12f,impactLimit=18 };
-            var m = new Motor(Zone.Door(direction>0 ? 0 : 2),1);
-            float target = Zone.Door(direction>0 ? 2 : 0);
+            float left = row*RoomRoutes.Columns*Zone.Width+1;
+            float right = (row+1)*RoomRoutes.Columns*Zone.Width-1;
+            var m = new Motor(direction>0 ? left : right,1);
+            float target = direction>0 ? right : left;
             bool crossing = false;
             for (int i=0;i<8000;i++)
             {
@@ -43,8 +45,11 @@ namespace Chain.Tests.EditMode
             for (int seed=0;seed<16;seed++)
             {
                 var zone = new Zone(seed);
-                Traverse(zone,1);
-                Traverse(zone,-1);
+                for (int row=0;row<RoomRoutes.Rows;row++)
+                {
+                    Traverse(zone,1,row);
+                    Traverse(zone,-1,row);
+                }
                 for (int room=0;room<Zone.Count;room++) seen.Add(room*10+Zone.Variant(room,seed));
                 foreach (var site in zone.Sites)
                 {

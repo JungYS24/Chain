@@ -9,7 +9,7 @@ foreach ($file in Get-ChildItem -LiteralPath $Folder -Filter 'CHAIN-M4-*.csv' -F
     }
     $id = $rows[0].session
     if ($seen.ContainsKey($id)) { continue }
-    if (@($rows | Where-Object { $_.session -ne $id -or $_.version -notin 'M4.1','M4.2' -or $_.debug -ne '0' }).Count) {
+    if (@($rows | Where-Object { $_.session -ne $id -or $_.version -notin 'M4.1','M4.2','M4.3' -or $_.debug -ne '0' }).Count) {
         Write-Warning "Excluded modified, debug or incomplete log: $($file.Name)"
         continue
     }

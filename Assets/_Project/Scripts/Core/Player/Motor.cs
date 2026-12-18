@@ -13,8 +13,10 @@ namespace Chain.Core.Player
         public readonly struct Block
         {
             public readonly float Left, Bottom, Right, Top;
-            public Block(float x, float y, float width, float height)
+            public readonly bool Climbable;
+            public Block(float x, float y, float width, float height, bool climbable=true)
             {
+                Climbable=climbable;
                 Left = x;
                 Bottom = y;
                 Right = x + width;
@@ -38,6 +40,15 @@ namespace Chain.Core.Player
             Y = y;
         }
 
+        internal void MoveInShaft(float x,float y)
+        {
+            X=x;
+            Y=y;
+            _velocity=_buffer=_grace=0;
+            Injured=Grounded=false;
+            Hanging=true;
+        }
+
         // 발 중심 기준. 작은 고정 간격으로 축별로 이동한다.
         public void Step(float dt, int axis, int vertical, bool jump, Tuning t, Block[] blocks, float wind = 0)
         {
@@ -52,12 +63,12 @@ namespace Chain.Core.Player
                 if (dx > 0 && X <= b.Left - Radius + ContactTolerance && next >= b.Left - Radius)
                 {
                     next = b.Left - Radius;
-                    wall = axis != 0 && axis*dx > 0;
+                    wall = b.Climbable && axis != 0 && axis*dx > 0;
                 }
                 if (dx < 0 && X >= b.Right + Radius - ContactTolerance && next <= b.Right + Radius)
                 {
                     next = b.Right + Radius;
-                    wall = axis != 0 && axis*dx > 0;
+                    wall = b.Climbable && axis != 0 && axis*dx > 0;
                 }
             }
             X = next;

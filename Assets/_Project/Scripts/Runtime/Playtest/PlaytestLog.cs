@@ -52,8 +52,11 @@ namespace Chain.Runtime.Playtest
 
         public void Position(float x,float y,int shelter)
         {
+            int previous=Zone.RoomAt(_x), room=Zone.RoomAt(x);
             _x=x;
             _y=y;
+            if (room!=previous)
+                Write("room",room>previous ? (room-previous==1 ? "right" : "down") : (previous-room==1 ? "left" : "up"));
             if (shelter==_shelter) return;
             if (_shelter>=0) Write("depart");
             _shelter=shelter;
@@ -85,7 +88,7 @@ namespace Chain.Runtime.Playtest
             try
             {
                 _writer.WriteLine(string.Format(CultureInfo.InvariantCulture,
-                    "M4.2,{0},{1:O},{2:F3},{3},{4},{5:F3},{6},{7},{8},{9},{10:F3},{11:F3},{12},{13},{14},{15},{16},{17},{18}",
+                    "M4.3,{0},{1:O},{2:F3},{3},{4},{5:F3},{6},{7},{8},{9},{10:F3},{11:F3},{12},{13},{14},{15},{16},{17},{18}",
                     _session,DateTime.UtcNow,_clock.Elapsed.TotalSeconds,_attempt,p.cycle,_cycle.Elapsed,
                     _cycle.State,action,detail,room,_x,_y,_shelter,_cycle.Food,_cycle.Chemical,food,chemical,p.seed,_debug?1:0));
             }

@@ -1,5 +1,6 @@
 using Zone = Chain.Core.Rooms.ThanatosJeyaZone;
 using UnityEngine;
+using Chain.Core.Rooms;
 using Chain.Runtime.Playtest;
 using DeathCause = Chain.Core.Cycle.SurvivalCycle.DeathCause;
 using UnityEngine.InputSystem;
@@ -20,6 +21,10 @@ namespace Chain.Runtime.Rooms
         public Keyboard InputDevice { get; set; }
         public float PlayerX => _motor.X;
         private PlaytestLog _log;
+        private readonly RoomRoutes _routes = new RoomRoutes();
+        private RouteDisplay _display;
+        public int CurrentRoom => _room;
+        public bool InShaft => _routes.Moving;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         private bool _fast;
 #endif
@@ -87,6 +92,7 @@ namespace Chain.Runtime.Rooms
             path = Application.isBatchMode ? null : System.IO.Path.Combine(Application.dataPath,"..","chain-cycle.json");
 #endif
             _loop.Initialize(_pixel,_settings.Cycle,path);
+            _display = new RouteDisplay(_pixel,transform,_loop.LabelFont);
             _blocks = _loop.Layout.Blocks;
             _stones = new Transform[_blocks.Length];
             _edges = new Transform[_blocks.Length];
@@ -125,6 +131,7 @@ namespace Chain.Runtime.Rooms
         private void Respawn(float x,bool reset=false)
         {
             if (_drawnSeed!=_loop.Layout.Seed) SyncTerrain();
+            _routes.Reset();
             _room = Zone.RoomAt(x);
             _motor = new Motor(x,1);
             _log?.Spawn(x,1,SurvivalLoop.ShelterAt(x,1),reset);
@@ -136,6 +143,7 @@ namespace Chain.Runtime.Rooms
 
         private void Place()
         {
+            _display.Visit(_room);
             _view.transform.position = new Vector3(Width*_room+10,6,-10);
         }
 
@@ -160,7 +168,8 @@ namespace Chain.Runtime.Rooms
                 if (k.f8Key.wasPressedThisFrame) _log?.MarkDebug("invincible");
             }
 #endif
-            if (_loop.Advance(Time.deltaTime,new Vector2(_motor.X,_motor.Y),k)) Respawn(_loop.SpawnX);
+            _display.Open = k!=null && k.tabKey.isPressed;
+            if (_loop.Advance(Time.deltaTime,new Vector2(_motor.X,_motor.Y),_routes.Moving ? null : k)) Respawn(_loop.SpawnX);
             if (_loop.Cycle.Paused) return;
             if (k == null) { _axis = _vertical = 0; return; }
             _axis = (k.dKey.isPressed ? 1 : 0) - (k.aKey.isPressed ? 1 : 0);
@@ -180,8 +189,12 @@ namespace Chain.Runtime.Rooms
                 _loop.Cycle.Die(_weather.HitCause);
                 return;
             }
-            _motor.Step(Time.fixedDeltaTime,_axis,_vertical,_jump,_settings.Movement,_blocks,
-                safe ? 0 : _weather.Wind);
+            bool transit=_routes.Begin(_motor,_axis,_vertical,_jump,Time.fixedDeltaTime);
+            if (transit)
+                _routes.Travel(_motor,Time.fixedDeltaTime,_settings.ShaftSpeed);
+            else
+                _motor.Step(Time.fixedDeltaTime,_axis,_vertical,_jump,_settings.Movement,_blocks,
+                    safe ? 0 : _weather.Wind);
             _jump = false;
             _log?.Position(_motor.X,_motor.Y,SurvivalLoop.ShelterAt(_motor.X,_motor.Y));
             if (_motor.Injured || _motor.Y < -2)
@@ -190,8 +203,10 @@ namespace Chain.Runtime.Rooms
                 else if (_motor.Y < -2) Respawn(Width*_room+1,true);
                 return;
             }
-            _hero.Pose(_motor,_axis,Time.fixedDeltaTime);
-            _room = Zone.RoomAt(_motor.X);
+            int nextRoom=Zone.RoomAt(_motor.X);
+            if (transit && nextRoom!=_room) _hero.ResetPose(_motor);
+            _hero.Pose(_motor,transit ? 1 : _axis,Time.fixedDeltaTime);
+            _room = nextRoom;
             Place();
         }
 
@@ -205,6 +220,16 @@ namespace Chain.Runtime.Rooms
 
         private void OnGUI()
         {
+            if (_display!=null && !_loop.Cycle.Paused)
+            {
+                var prompt=RouteDisplay.MotorState.None;
+                if (!_routes.Moving && _motor.Grounded)
+                {
+                    if (RoomRoutes.AtMouth(_room,_motor.X,_motor.Y,1)) prompt=RouteDisplay.MotorState.Up;
+                    if (RoomRoutes.AtMouth(_room,_motor.X,_motor.Y,-1)) prompt=RouteDisplay.MotorState.Down;
+                }
+                _display.Draw(_room,prompt);
+            }
             if (_log!=null && _log.Failed)
                 GUI.Label(new Rect(18,75,500,32),"Log unavailable - extract to a writable folder.");
         }
