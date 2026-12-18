@@ -19,6 +19,7 @@ namespace Chain.Runtime.Rooms
         private Transform[] _stones, _edges;
         private int _drawnSeed;
         public Keyboard InputDevice { get; set; }
+        public float PlayerY => _motor.Y;
         public float PlayerX => _motor.X;
         private PlaytestLog _log;
         private readonly RoomRoutes _routes = new RoomRoutes();
@@ -34,7 +35,8 @@ namespace Chain.Runtime.Rooms
         private CreatureRig _hero;
         private Sprite _pixel;
         private Texture2D _texture;
-        private bool _jump;
+        private bool _jump, _grab;
+        private IndustrialRig _structures;
         private int _axis, _vertical, _room;
 
         public void Configure(Camera view, MovementSettings settings)
@@ -101,6 +103,7 @@ namespace Chain.Runtime.Rooms
                 _stones[i] = Draw("Stone",0,0,1,1,new Color(.04f,.07f,.1f),0);
                 _edges[i] = Draw("Edge",0,0,1,1,new Color(.53f,.81f,.76f),1);
             }
+            _structures = new IndustrialRig(transform,_pixel);
             SyncTerrain();
             _hero.Initialize(_settings,_blocks);
             if (!Application.isEditor || !Application.isBatchMode)
@@ -116,6 +119,7 @@ namespace Chain.Runtime.Rooms
 
         private void SyncTerrain()
         {
+            _structures.Sync(_loop.Layout);
             _drawnSeed = _loop.Layout.Seed;
             for (int i=0;i<_blocks.Length;i++)
             {
@@ -171,6 +175,7 @@ namespace Chain.Runtime.Rooms
             _display.Open = k!=null && k.tabKey.isPressed;
             if (_loop.Advance(Time.deltaTime,new Vector2(_motor.X,_motor.Y),_routes.Moving ? null : k)) Respawn(_loop.SpawnX);
             if (_loop.Cycle.Paused) return;
+            _grab=k!=null && (k.leftShiftKey.isPressed || k.rightShiftKey.isPressed);
             if (k == null) { _axis = _vertical = 0; return; }
             _axis = (k.dKey.isPressed ? 1 : 0) - (k.aKey.isPressed ? 1 : 0);
             _vertical = (k.wKey.isPressed ? 1 : 0) - (k.sKey.isPressed ? 1 : 0);
@@ -194,7 +199,7 @@ namespace Chain.Runtime.Rooms
                 _routes.Travel(_motor,Time.fixedDeltaTime,_settings.ShaftSpeed);
             else
                 _motor.Step(Time.fixedDeltaTime,_axis,_vertical,_jump,_settings.Movement,_blocks,
-                    safe ? 0 : _weather.Wind);
+                    safe ? 0 : _weather.Wind,_loop.Layout.Frames[_room],_grab);
             _jump = false;
             _log?.Position(_motor.X,_motor.Y,SurvivalLoop.ShelterAt(_motor.X,_motor.Y));
             if (_motor.Injured || _motor.Y < -2)

@@ -98,7 +98,7 @@ namespace Chain.Core.Disaster
                 Active = true;
             }
 
-            public bool Step(float dt,float gravity,float x,float y)
+            public bool Step(float dt,float gravity,float x,float y,float height=Motor.Height)
             {
                 if (!Active) return false;
                 if (Delay>0)
@@ -114,7 +114,7 @@ namespace Chain.Core.Disaster
                     Y = Floor+Radius;
                     Active = false;
                 }
-                return Math.Abs(X-x)<Radius+Motor.Radius && top>y && Y-Radius<y+Motor.Height;
+                return Math.Abs(X-x)<Radius+Motor.Radius && top>y && Y-Radius<y+height;
             }
         }
     }

@@ -81,6 +81,7 @@ namespace Chain.Core.Rooms
             new[]{3.5f,8.5f,-13,16}
         };
 
+        public ClimbingFrame[] Frames { get; } = new ClimbingFrame[Count];
         public Block[] Blocks { get; }
         public Site[] Sites { get; }
         public int Seed { get; private set; }
@@ -98,11 +99,11 @@ namespace Chain.Core.Rooms
             int size = RoomRoutes.Rows+1, sites = 0;
             for (int i=0;i<Count;i++)
             {
-                size += Plans[i][0].Length;
+                size += Plans[i][0].Length+2;
                 sites += Resources[i].Length;
             }
             Blocks = new Block[size];
-            Sites = new Site[sites];
+            Sites = new Site[sites+Count];
             Apply(seed);
         }
 
@@ -120,8 +121,19 @@ namespace Chain.Core.Rooms
                 int origin = i*Width;
                 var plan = Plans[i][Variant(i,seed)];
                 if (plan.Length!=Plans[i][0].Length) throw new InvalidOperationException("Unequal room block counts");
-                foreach (var b in plan)
-                    Blocks[n++] = new Block(origin+b.Left,b.Bottom,b.Right-b.Left,b.Top-b.Bottom);
+                int start=n;
+                for (int j=0;j<plan.Length;j++)
+                {
+                    var b=plan[j];
+                    float bottom=b.Bottom;
+                    if (bottom==1 && ClimbingFrame.Tunnel(i,j)) bottom+=ClimbingFrame.Clearance;
+                    Blocks[n++]=new Block(origin+b.Left,bottom,b.Right-b.Left,b.Top-bottom);
+                }
+                Frames[i]=new ClimbingFrame(i,Variant(i,seed),Blocks,start,n);
+                var shelf=Blocks[n+i%2];
+                Sites[Sites.Length-Count+i]=new Site((shelf.Left+shelf.Right)*.5f,shelf.Top+.5f,
+                    i%4==2 ? Item.Phenethylamine : Item.Food);
+                n+=2;
                 foreach (float value in Resources[i])
                 {
                     float x = Math.Abs(value), top = 0;

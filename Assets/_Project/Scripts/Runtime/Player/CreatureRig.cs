@@ -90,6 +90,9 @@ namespace Chain.Runtime.Player
             var delta = p-_last;
             _last = p;
             _time += dt;
+            bool rail=motor.Hold==Motor.Grip.Bar;
+            bool cable=motor.Hold==Motor.Grip.Cable;
+            bool low=motor.Crawling;
             bool ground = motor.Grounded || dt == 0;
             if (axis != 0) _face = axis;
             if (!_ground && ground) _impact = Mathf.Clamp01(_fall/14f);
@@ -100,12 +103,24 @@ namespace Chain.Runtime.Player
             float run = ground && Mathf.Abs(delta.x)>.001f ? 1 : 0;
             _speed = Mathf.MoveTowards(_speed,run,dt*10);
             float stride = _settings.Stride;
-            _cycle = Mathf.Repeat(_cycle+(motor.Hanging ? delta.y : ground ? delta.x : 0)/stride,1);
+            _cycle = Mathf.Repeat(_cycle+(rail ? delta.x : motor.Hanging ? delta.y : ground ? delta.x : 0)/stride,1);
             float wave = Mathf.Sin(_cycle*2*Mathf.PI);
             float bob = .025f*Mathf.Sin(_time*3)+.06f*_speed*Mathf.Abs(wave)-.17f*_impact;
             var hip = p+new Vector2(-_face*(.1f*_speed+.08f*_grip),.4f+bob);
             var chest = hip+new Vector2(_face*(.04f+.19f*_speed+.11f*_grip),.34f-.1f*_speed);
             var head = chest+new Vector2(_face*(.04f+.06f*_speed),.22f);
+            if (low)
+            {
+                hip=p+new Vector2(-_face*.12f,.255f+bob*.2f);
+                chest=hip+new Vector2(_face*.25f,.055f);
+                head=chest+new Vector2(_face*.12f,.09f);
+            }
+            if (rail || cable)
+            {
+                hip=p+new Vector2(-_face*.07f,.33f);
+                chest=p+new Vector2(-_face*.05f,.65f);
+                head=chest+new Vector2(_face*.075f,.2f);
+            }
             Tail(hip);
             for (int i=0;i<2;i++)
             {
@@ -120,9 +135,24 @@ namespace Chain.Runtime.Player
                 float x = _face*(Motor.Radius-.016f);
                 foot = Vector2.Lerp(foot,p+new Vector2(x-_face*.14f*lift,.28f+reach*.76f),_grip);
                 hand = Vector2.Lerp(hand,p+new Vector2(x-_face*.14f*(1-lift),.94f-reach*.76f),_grip);
+                if (rail)
+                {
+                    hand=p+new Vector2(side*.17f+reach*.46f,Motor.Height-.035f);
+                    foot=hip+new Vector2(side*.12f+.11f*wave,-.24f+.05f*side*wave);
+                }
+                if (cable)
+                {
+                    foot=p+new Vector2(side*.08f,.22f+side*wave*.16f);
+                    hand=p+new Vector2(side*.055f,.93f-side*wave*.19f);
+                }
+                if (low)
+                {
+                    hand=chest+new Vector2(_face*.04f+side*.12f*wave,-.24f);
+                    foot=hip+new Vector2(-_face*.05f-side*.14f*wave,-.19f);
+                }
                 var tint = i==0 ? Amber : Shell;
-                Limb(hip,foot,.275f,_face,tint);
-                Limb(chest,hand,.24f,-_face,tint);
+                Limb(hip,foot,low ? .16f : .275f,_face,tint);
+                Limb(chest,hand,low ? .16f : rail ? .31f : .24f,-_face,tint);
                 if (i==0)
                 {
                     Link(hip,chest,.4f,Shell);

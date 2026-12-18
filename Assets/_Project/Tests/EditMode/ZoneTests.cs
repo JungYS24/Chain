@@ -32,7 +32,7 @@ namespace Chain.Tests.EditMode
                 if (crossing && !jump && Floor(zone.Blocks,m.X) && Floor(zone.Blocks,m.X-direction*.3f))
                     crossing = false;
                 int axis = m.Grounded || m.Hanging || crossing || i==0 ? direction : 0;
-                m.Step(.02f,axis,1,jump,t,zone.Blocks);
+                m.Step(.02f,axis,1,jump,t,zone.Blocks,0,zone.Frames[Zone.RoomAt(m.X)]);
                 if (m.Y<0 || m.Injured) Assert.Fail($"Fall at {m.X}, seed {zone.Seed}, dir {direction}");
             }
             Assert.Fail($"Stuck at {m.X}, y={m.Y}, seed {zone.Seed}, dir {direction}");
@@ -53,11 +53,14 @@ namespace Chain.Tests.EditMode
                 for (int room=0;room<Zone.Count;room++) seen.Add(room*10+Zone.Variant(room,seed));
                 foreach (var site in zone.Sites)
                 {
-                    float surface = 0;
+                    bool supported=false;
                     foreach (var b in zone.Blocks)
-                        if (b.Left<=site.X && site.X<=b.Right) surface=System.Math.Max(surface,b.Top);
-                    Assert.Greater(surface,0);
-                    Assert.AreEqual(surface+.5f,site.Y,.001f);
+                    {
+                        if (b.Left>site.X || site.X>b.Right) continue;
+                        if (System.Math.Abs(b.Top+.5f-site.Y)<.001f) supported=true;
+                        Assert.IsFalse(b.Bottom<site.Y && site.Y<b.Top);
+                    }
+                    Assert.IsTrue(supported);
                 }
             }
             Assert.AreEqual(27,seen.Count);

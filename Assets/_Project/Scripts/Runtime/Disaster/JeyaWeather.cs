@@ -198,7 +198,7 @@ namespace Chain.Runtime.Disaster
                     stone.Start(x,_t.warning,_terrain);
                     _countdown = Mathf.Max(.2f,_t.interval);
                 }
-                if (stone.Step(dt,_t.gravity,player.X,player.Y) && !safe)
+                if (stone.Step(dt,_t.gravity,player.X,player.Y,player.BodyHeight) && !safe)
                 {
                     hit = true;
                     HitCause = SurvivalCycle.DeathCause.Debris;
