@@ -1,0 +1,12 @@
+{
+  "name": "Chain.Tests.EditMode",
+  "references": [
+    "Chain.Core"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ]
+}
