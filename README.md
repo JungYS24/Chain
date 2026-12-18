@@ -9,6 +9,12 @@ Rain World를 참고한 2D 생존 플랫포머. 2인 인디팀, Steam 출시 목
 **프로토타입** — 구역 1개(타나토스 제야구역)에서 한 주기 루프가 재미있는지 검증합니다.
 범위와 수치는 [`docs/PROTOTYPE_SCOPE.md`](docs/PROTOTYPE_SCOPE.md)를 보세요.
 
+## M4 외부 플레이테스트
+
+[테스터 안내](docs/TESTER.txt)와 [진행자 가이드](docs/PLAYTEST.md)를 참고하세요.
+Unity의 CHAIN > Build M4 Windows 메뉴로 배포용 실행 파일을 만듭니다.
+실행별 CSV는 PlaytestLogs에 기록되며 tools/Measure-Chain.ps1으로 집계합니다.
+
 ## M3 생존 주기와 고닉 재앙
 
 Unity에서 Assets/_Project/Scenes/Movement.unity를 열고 Play를 누릅니다.
@@ -27,7 +33,7 @@ Unity에서 Assets/_Project/Scenes/Movement.unity를 열고 Play를 누릅니다
 
 큰 낙하 충격이나 추락, 재앙으로 사망하면 소지품을 잃습니다. 이상세계를 거쳐 마지막으로 동면한 지부에서 같은 주기를 다시 시작합니다. 첫 시작은 왼쪽 지부입니다. 맡긴 자원은 같은 세션의 재도전 동안 유지됩니다. 채집물은 깨어날 때 재생됩니다. 동면하면 남은 물품을 비우고 다음 주기를 시작합니다.
 
-동면 시 Application.persistentDataPath 아래 chain-cycle.json에 주기 번호, 지부, 시드만 기록합니다. 플레이를 종료하면 미동면 자원은 사라집니다. 배치 테스트에서는 실제 저장 파일을 읽거나 쓰지 않습니다.
+동면 시 에디터는 Application.persistentDataPath 아래, Windows 빌드는 실행 파일 옆에 chain-cycle.json에 주기 번호, 지부, 시드만 기록합니다. 플레이를 종료하면 미동면 자원은 사라집니다. 배치 테스트에서는 실제 저장 파일을 읽거나 쓰지 않습니다.
 
 ### 개발용 조작
 

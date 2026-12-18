@@ -5,6 +5,7 @@ namespace Chain.Core.Cycle
     public sealed class SurvivalCycle
     {
         public enum Phase { Active, Sign1, Sign2, Sign3, Disaster, Refuge, Sleeping, IdealWorld }
+        public enum DeathCause { Unknown, Pit, FallImpact, Hunter, Debris, Disaster }
         public enum ResourceType { Food, Phenethylamine }
 
         [Serializable]
@@ -39,6 +40,10 @@ namespace Chain.Core.Cycle
         public int Chemical { get; private set; }
         public Phase State { get; private set; }
         public bool Paused => State == Phase.Sleeping || State == Phase.IdealWorld;
+        public event Action<DeathCause> Dying;
+        public event Action Hibernating;
+        public event Action<ResourceType> Gathered;
+        public event Action Deposited;
         public event Action<Phase> Changed;
 
         public SurvivalCycle(Rules rules, Progress saved = default)
@@ -66,7 +71,7 @@ namespace Chain.Core.Cycle
             if (_elapsed >= duration && State == Phase.Sign3) Enter(Phase.Disaster);
             if (_elapsed < duration + _rules.disasterDuration) return;
             if (Inside(shelter)) Enter(Phase.Refuge);
-            else Die();
+            else Die(DeathCause.Disaster);
         }
 
         private static bool Inside(int id) => id >= 0 && id < ShelterCount;
@@ -79,12 +84,15 @@ namespace Chain.Core.Cycle
             if (type == ResourceType.Food && Food < _rules.foodCapacity) Food++;
             else if (type == ResourceType.Phenethylamine && Chemical < _rules.chemicalCapacity) Chemical++;
             else return false;
+            Gathered?.Invoke(type);
             return true;
         }
 
         public void Deposit(int id)
         {
             if (Paused || !Inside(id)) return;
+            if (Food==0 && Chemical==0) return;
+            Deposited?.Invoke();
             _food[id] += Food;
             _chemical[id] += Chemical;
             Food = Chemical = 0;
@@ -96,6 +104,7 @@ namespace Chain.Core.Cycle
         public bool Hibernate(int id)
         {
             if (Paused || !Ready(id)) return false;
+            Hibernating?.Invoke();
             _progress.shelter = id;
             _progress.cycle++;
             _progress.seed = unchecked(_progress.seed * 1664525 + 1013904223);
@@ -106,9 +115,10 @@ namespace Chain.Core.Cycle
             return true;
         }
 
-        public void Die()
+        public void Die(DeathCause cause = DeathCause.Unknown)
         {
             if (Paused) return;
+            Dying?.Invoke(cause);
             Food = Chemical = 0;
             Enter(Phase.IdealWorld);
         }

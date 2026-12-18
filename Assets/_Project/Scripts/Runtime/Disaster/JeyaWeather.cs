@@ -28,6 +28,7 @@ namespace Chain.Runtime.Disaster
         private float _time, _countdown;
         private System.Random _random;
         private int _level;
+        public SurvivalCycle.DeathCause HitCause { get; private set; }
         public Behavior HunterState => _brain.State;
         public int Level => _level;
         public int ReturningCount { get; private set; }
@@ -161,6 +162,7 @@ namespace Chain.Runtime.Disaster
             _time += dt;
             Atmosphere(dt,room);
             bool hit = _brain.Step(dt,_level,player.X,player.Y,safe);
+            HitCause = hit ? SurvivalCycle.DeathCause.Hunter : SurvivalCycle.DeathCause.Unknown;
             bool hunting = _brain.State==Behavior.Chase;
             _hunter.gameObject.SetActive(_brain.State!=Behavior.Hidden);
             _hunter.localScale = new Vector3(_brain.Facing,1,1);
@@ -179,7 +181,11 @@ namespace Chain.Runtime.Disaster
                     stone.Start(x,_t.warning,_terrain);
                     _countdown = Mathf.Max(.2f,_t.interval);
                 }
-                if (stone.Step(dt,_t.gravity,player.X,player.Y) && !safe) hit = true;
+                if (stone.Step(dt,_t.gravity,player.X,player.Y) && !safe)
+                {
+                    hit = true;
+                    HitCause = SurvivalCycle.DeathCause.Debris;
+                }
                 if (stone.Active) ActiveRocks++;
                 _warnings[i].gameObject.SetActive(stone.Active && stone.Delay>0);
                 _warnings[i].position = new Vector3(stone.X,Mathf.Max(.2f,stone.Floor+.08f),0);

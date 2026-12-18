@@ -1,4 +1,6 @@
 using UnityEngine;
+using Chain.Runtime.Playtest;
+using DeathCause = Chain.Core.Cycle.SurvivalCycle.DeathCause;
 using UnityEngine.InputSystem;
 using Chain.Core.Player;
 using Chain.Runtime.Player;
@@ -21,6 +23,10 @@ namespace Chain.Runtime.Rooms
         };
         public Keyboard InputDevice { get; set; }
         public float PlayerX => _motor.X;
+        private PlaytestLog _log;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        private bool _fast;
+#endif
         private SurvivalLoop _loop;
         private Chain.Runtime.Disaster.JeyaWeather _weather;
         private Motor _motor;
@@ -78,17 +84,27 @@ namespace Chain.Runtime.Rooms
             _hero.Initialize(_settings,_blocks);
             _loop = gameObject.AddComponent<SurvivalLoop>();
             string path = Application.isBatchMode ? null : System.IO.Path.Combine(Application.persistentDataPath,"chain-cycle.json");
+            string directory = System.IO.Path.GetFullPath(System.IO.Path.Combine(Application.dataPath,"..","PlaytestLogs"));
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+            path = Application.isBatchMode ? null : System.IO.Path.Combine(Application.dataPath,"..","chain-cycle.json");
+#endif
             _loop.Initialize(_pixel,_settings.Cycle,path);
+            if (!Application.isEditor || !Application.isBatchMode)
+                _log = new PlaytestLog(_loop.Cycle,directory);
             _weather = gameObject.AddComponent<Chain.Runtime.Disaster.JeyaWeather>();
             _weather.Initialize(_loop.Cycle,_pixel,_settings.Storm,_blocks);
             gameObject.AddComponent<Chain.Runtime.Signs.StormAudio>().Initialize(_loop.Cycle);
             Respawn(_loop.SpawnX);
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+            if (Application.isBatchMode) StartCoroutine(SmokeCheck());
+#endif
         }
 
-        private void Respawn(float x)
+        private void Respawn(float x,bool reset=false)
         {
             _room = Mathf.Clamp((int)(x/Width),0,2);
             _motor = new Motor(x,1);
+            _log?.Spawn(x,1,SurvivalLoop.ShelterAt(x,1),reset);
             _axis = _vertical = 0;
             _hero.ResetPose(_motor);
             _jump = false;
@@ -107,6 +123,20 @@ namespace Chain.Runtime.Rooms
                                    : new Rect(0,(1-ratio)/2,1,ratio);
             _view.orthographicSize = 6;
             var k = InputDevice ?? Keyboard.current;
+            if (k!=null && k.escapeKey.wasPressedThisFrame && !Application.isEditor)
+            {
+                Application.Quit();
+                return;
+            }
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if (k!=null && !_loop.Cycle.Paused)
+            {
+                if (!_fast && k.f6Key.isPressed) _log?.MarkDebug("fast");
+                _fast=k.f6Key.isPressed;
+                if (k.f7Key.wasPressedThisFrame) _log?.MarkDebug("skip");
+                if (k.f8Key.wasPressedThisFrame) _log?.MarkDebug("invincible");
+            }
+#endif
             if (_loop.Advance(Time.deltaTime,new Vector2(_motor.X,_motor.Y),k)) Respawn(_loop.SpawnX);
             if (_loop.Cycle.Paused) return;
             if (k == null) { _axis = _vertical = 0; return; }
@@ -114,7 +144,7 @@ namespace Chain.Runtime.Rooms
             _vertical = (k.wKey.isPressed ? 1 : 0) - (k.sKey.isPressed ? 1 : 0);
             _jump |= k.spaceKey.wasPressedThisFrame;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-            if (k.rKey.wasPressedThisFrame) Respawn(Width*_room+1);
+            if (k.rKey.wasPressedThisFrame) Respawn(Width*_room+1,true);
 #endif
         }
 
@@ -124,16 +154,17 @@ namespace Chain.Runtime.Rooms
             bool safe = SurvivalLoop.ShelterAt(_motor.X,_motor.Y)>=0;
             if (_weather.Step(Time.fixedDeltaTime,_motor,_room,safe) && !_loop.Invincible)
             {
-                _loop.Cycle.Die();
+                _loop.Cycle.Die(_weather.HitCause);
                 return;
             }
             _motor.Step(Time.fixedDeltaTime,_axis,_vertical,_jump,_settings.Movement,_blocks,
                 safe ? 0 : _weather.Wind);
             _jump = false;
+            _log?.Position(_motor.X,_motor.Y,SurvivalLoop.ShelterAt(_motor.X,_motor.Y));
             if (_motor.Injured || _motor.Y < -2)
             {
-                if (!_loop.Invincible) _loop.Cycle.Die();
-                else if (_motor.Y < -2) Respawn(Width*_room+1);
+                if (!_loop.Invincible) _loop.Cycle.Die(_motor.Injured ? DeathCause.FallImpact : DeathCause.Pit);
+                else if (_motor.Y < -2) Respawn(Width*_room+1,true);
                 return;
             }
             _hero.Pose(_motor,_axis,Time.fixedDeltaTime);
@@ -141,8 +172,23 @@ namespace Chain.Runtime.Rooms
             Place();
         }
 
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+        private System.Collections.IEnumerator SmokeCheck()
+        {
+            yield return new WaitForSecondsRealtime(2);
+            Application.Quit(_log!=null && !_log.Failed ? 0 : 1);
+        }
+#endif
+
+        private void OnGUI()
+        {
+            if (_log!=null && _log.Failed)
+                GUI.Label(new Rect(18,75,500,32),"Log unavailable - extract to a writable folder.");
+        }
+
         private void OnDestroy()
         {
+            _log?.Dispose();
             Destroy(_pixel);
             Destroy(_texture);
         }
