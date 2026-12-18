@@ -33,6 +33,12 @@ namespace Chain.Runtime.Rooms
         private Font _font;
         private Color _veil;
         public SurvivalCycle Cycle { get; private set; }
+        public static int ShelterAt(float x,float y)
+        {
+            for (int i=0;i<Doors.Length;i++)
+                if (Mathf.Abs(x-Doors[i])<=.84f && Mathf.Abs(y-1)<.25f) return i;
+            return -1;
+        }
         public float SpawnX => Doors[Cycle.Checkpoint.shelter];
 
         public void Initialize(Sprite pixel, SurvivalCycle.Rules rules, string path)
@@ -130,10 +136,11 @@ namespace Chain.Runtime.Rooms
                 _notice = 0;
                 return true;
             }
-            _door = _near = -1;
+            _door = ShelterAt(feet.x,feet.y);
+            _near = -1;
             for (int i=0;i<Doors.Length;i++)
             {
-                if (Mathf.Abs(feet.x-Doors[i])<=.84f && Mathf.Abs(feet.y-1)<.25f) _door=i;
+
                 _lights[i].color = Cycle.Ready(i) ? Food : Ice;
             }
             for (int i=0;i<_sites.Length;i++)

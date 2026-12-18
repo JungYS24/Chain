@@ -22,6 +22,7 @@ namespace Chain.Runtime.Rooms
         public Keyboard InputDevice { get; set; }
         public float PlayerX => _motor.X;
         private SurvivalLoop _loop;
+        private Chain.Runtime.Disaster.JeyaWeather _weather;
         private Motor _motor;
         private CreatureRig _hero;
         private Sprite _pixel;
@@ -78,6 +79,9 @@ namespace Chain.Runtime.Rooms
             _loop = gameObject.AddComponent<SurvivalLoop>();
             string path = Application.isBatchMode ? null : System.IO.Path.Combine(Application.persistentDataPath,"chain-cycle.json");
             _loop.Initialize(_pixel,_settings.Cycle,path);
+            _weather = gameObject.AddComponent<Chain.Runtime.Disaster.JeyaWeather>();
+            _weather.Initialize(_loop.Cycle,_pixel,_settings.Storm,_blocks);
+            gameObject.AddComponent<Chain.Runtime.Signs.StormAudio>().Initialize(_loop.Cycle);
             Respawn(_loop.SpawnX);
         }
 
@@ -117,7 +121,14 @@ namespace Chain.Runtime.Rooms
         private void FixedUpdate()
         {
             if (_loop.Cycle.Paused) return;
-            _motor.Step(Time.fixedDeltaTime,_axis,_vertical,_jump,_settings.Movement,_blocks);
+            bool safe = SurvivalLoop.ShelterAt(_motor.X,_motor.Y)>=0;
+            if (_weather.Step(Time.fixedDeltaTime,_motor,_room,safe) && !_loop.Invincible)
+            {
+                _loop.Cycle.Die();
+                return;
+            }
+            _motor.Step(Time.fixedDeltaTime,_axis,_vertical,_jump,_settings.Movement,_blocks,
+                safe ? 0 : _weather.Wind);
             _jump = false;
             if (_motor.Injured || _motor.Y < -2)
             {

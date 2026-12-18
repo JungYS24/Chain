@@ -18,6 +18,12 @@ namespace Chain.Runtime.Player
             foodCapacity=4, chemicalCapacity=2
         };
         public Chain.Core.Cycle.SurvivalCycle.Rules Cycle => _cycle;
+        [SerializeField] private Chain.Core.Disaster.StormRules.Tuning _storm = new Chain.Core.Disaster.StormRules.Tuning
+        {
+            wind=3.1f, interval=1.15f, warning=.82f, gravity=32,
+            patrolSpeed=1.2f, chaseSpeed=4.6f, sight=3.8f, alertTime=.85f
+        };
+        public Chain.Core.Disaster.StormRules.Tuning Storm => _storm;
         public Motor.Tuning Movement => _movement;
     }
 }

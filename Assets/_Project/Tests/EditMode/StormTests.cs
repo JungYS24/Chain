@@ -1,0 +1,66 @@
+using Chain.Core.Disaster;
+using Chain.Core.Player;
+using NUnit.Framework;
+using State = Chain.Core.Disaster.StormRules.Behavior;
+
+namespace Chain.Tests.EditMode
+{
+    public class StormTests
+    {
+        private static StormRules.Hunter Hunter() => new StormRules.Hunter(15,23,
+            new StormRules.Tuning { sight=4, alertTime=.8f, patrolSpeed=1, chaseSpeed=4 });
+
+        [Test]
+        public void AlertBeforeAttackAndRetreatAtSecondSign()
+        {
+            var h = Hunter();
+            Assert.IsFalse(h.Step(.4f,0,19,1,false));
+            Assert.AreEqual(State.Alert,h.State);
+            Assert.IsTrue(h.Step(.5f,1,19,1,false));
+            Assert.AreEqual(State.Chase,h.State);
+            Assert.IsFalse(h.Step(.02f,2,19,1,false));
+            Assert.AreEqual(State.Return,h.State);
+            Assert.IsFalse(h.Step(2,3,22,1,false));
+            Assert.AreEqual(State.Hidden,h.State);
+            h.Reset();
+            Assert.AreEqual(State.Patrol,h.State);
+        }
+
+        [Test]
+        public void JumpAndCoverBreakContact()
+        {
+            var h = Hunter();
+            Assert.IsFalse(h.Step(1,0,19,2,false));
+            Assert.IsFalse(h.Step(.1f,0,19,1,true));
+            Assert.AreEqual(State.Patrol,h.State);
+            Assert.IsFalse(h.Step(.1f,0,19,1,false));
+            Assert.AreEqual(State.Alert,h.State);
+        }
+
+        [Test]
+        public void FallingShardWarnsAndStopsOnHighestSurface()
+        {
+            var s = new StormRules.Debris();
+            var terrain = new[] {new Motor.Block(0,0,10,1),new Motor.Block(3,1,3,3)};
+            s.Start(4,.8f,terrain);
+            Assert.IsFalse(s.Step(.5f,32,4,4));
+            Assert.AreEqual(12,s.Y);
+            Assert.IsFalse(s.Step(.4f,32,4,4));
+            Assert.IsTrue(s.Step(1,32,4,4));
+            Assert.IsFalse(s.Active);
+            Assert.AreEqual(4,s.Floor);
+            s.Start(4,0,terrain);
+            Assert.IsFalse(s.Step(1,32,4,1));
+        }
+
+        [Test]
+        public void WindCannotPushThroughWallOrStartClimb()
+        {
+            var m = new Motor(4,1);
+            var terrain = new[] {new Motor.Block(0,0,10,1),new Motor.Block(1,1,2,2)};
+            for (int i=0;i<60;i++) m.Step(.02f,0,1,false,new Motor.Tuning{gravity=28},terrain,-3);
+            Assert.AreEqual(3+Motor.Radius,m.X,.001f);
+            Assert.IsFalse(m.Hanging);
+        }
+    }
+}

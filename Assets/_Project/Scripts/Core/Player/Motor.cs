@@ -39,24 +39,25 @@ namespace Chain.Core.Player
         }
 
         // 발 중심 기준. 작은 고정 간격으로 축별로 이동한다.
-        public void Step(float dt, int axis, int vertical, bool jump, Tuning t, Block[] blocks)
+        public void Step(float dt, int axis, int vertical, bool jump, Tuning t, Block[] blocks, float wind = 0)
         {
             _buffer = jump ? t.buffer : _buffer - dt;
             _grace = Grounded ? t.grace : _grace - dt;
-            float next = X + axis * t.speed * dt;
+            float dx = (axis * t.speed + wind) * dt;
+            float next = X + dx;
             bool wall = false;
             foreach (var b in blocks)
             {
                 if (Y >= b.Top || Y + Height <= b.Bottom) continue;
-                if (axis > 0 && X <= b.Left - Radius + ContactTolerance && next >= b.Left - Radius)
+                if (dx > 0 && X <= b.Left - Radius + ContactTolerance && next >= b.Left - Radius)
                 {
                     next = b.Left - Radius;
-                    wall = true;
+                    wall = axis != 0 && axis*dx > 0;
                 }
-                if (axis < 0 && X >= b.Right + Radius - ContactTolerance && next <= b.Right + Radius)
+                if (dx < 0 && X >= b.Right + Radius - ContactTolerance && next <= b.Right + Radius)
                 {
                     next = b.Right + Radius;
-                    wall = true;
+                    wall = axis != 0 && axis*dx > 0;
                 }
             }
             X = next;
