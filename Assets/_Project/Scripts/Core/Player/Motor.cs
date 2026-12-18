@@ -24,7 +24,7 @@ namespace Chain.Core.Player
 
         public const float Radius = .32f, Height = 1.2f;
         // Mono에서 좌표 저장과 경계식 계산 사이에 발생하는 반올림 오차를 허용한다.
-        private const float ContactTolerance = .00001f;
+        private const float ContactTolerance = .00005f;
         public float X { get; private set; }
         public float Y { get; private set; }
         public bool Grounded { get; private set; }

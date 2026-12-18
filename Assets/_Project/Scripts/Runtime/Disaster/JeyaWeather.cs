@@ -1,3 +1,4 @@
+using Zone = Chain.Core.Rooms.ThanatosJeyaZone;
 using Chain.Core.Cycle;
 using Chain.Core.Player;
 using Chain.Core.Disaster;
@@ -10,8 +11,8 @@ namespace Chain.Runtime.Disaster
     public sealed class JeyaWeather : MonoBehaviour
     {
         private readonly Transform[] _wind = new Transform[64];
-        private readonly Transform[] _flock = new Transform[18];
-        private readonly Transform[] _wings = new Transform[18];
+        private readonly Transform[] _flock = new Transform[Zone.Count*6];
+        private readonly Transform[] _wings = new Transform[Zone.Count*6];
         private readonly StormRules.Debris[] _stones = new StormRules.Debris[5];
         private readonly Transform[] _rocks = new Transform[5], _warnings = new Transform[5];
         private static readonly Color Rust = new Color(1,.32f,.16f);
@@ -21,15 +22,19 @@ namespace Chain.Runtime.Disaster
         private SurvivalCycle _cycle;
         private StormRules.Tuning _t;
         private Motor.Block[] _terrain;
-        private Transform _hunter, _jaw;
-        private SpriteRenderer _eye;
-        private StormRules.Hunter _brain;
+        private sealed class Predator
+        {
+            public Transform Body, Jaw;
+            public SpriteRenderer Eye;
+            public StormRules.Hunter Brain;
+        }
+        private readonly Predator[] _predators = new Predator[4];
         private Texture2D _shade;
         private float _time, _countdown;
         private System.Random _random;
         private int _level;
         public SurvivalCycle.DeathCause HitCause { get; private set; }
-        public Behavior HunterState => _brain.State;
+        public Behavior HunterState => _predators[0].Brain.State;
         public int Level => _level;
         public int ReturningCount { get; private set; }
         public int ActiveRocks { get; private set; }
@@ -47,8 +52,8 @@ namespace Chain.Runtime.Disaster
             return r.transform;
         }
 
-        private static Vector2 Nest(int i) => new Vector2(i/6*20+18.5f,9.3f);
-        private static Vector2 Roost(int i) => new Vector2(i/6*20+2.5f+2.6f*(i%6),7.4f+i%3);
+        private static Vector2 Nest(int i) => new Vector2(i/6*Zone.Width+18.5f,9.3f);
+        private static Vector2 Roost(int i) => new Vector2(i/6*Zone.Width+2.5f+2.6f*(i%6),7.4f+i%3);
 
         public void Initialize(SurvivalCycle cycle,Sprite pixel,StormRules.Tuning tuning,Motor.Block[] terrain)
         {
@@ -56,7 +61,9 @@ namespace Chain.Runtime.Disaster
             _cycle = cycle;
             _terrain = terrain;
             _t = tuning;
-            _brain = new StormRules.Hunter(15.5f,23.45f,tuning);
+            _predators[0] = CreateHunter(15.5f,23.45f);
+            for (int i=1;i<_predators.Length;i++)
+                _predators[i] = CreateHunter(i*100+4.5f,i*100+15.5f);
             for (int i=0;i<_wind.Length;i++)
                 _wind[i] = Part("Spore",Vector2.zero,.2f,.025f,Mist,i%4==0 ? 48 : -1);
             for (int i=0;i<_flock.Length;i++)
@@ -65,20 +72,6 @@ namespace Chain.Runtime.Disaster
                 var bird = _flock[i] = Part("Glider",Roost(i),.22f,.095f,new Color(.95f,.87f,.48f),2);
                 _wings[i] = Part("Fin",Vector2.up*.7f,1.3f,.55f,Color.white,3,bird);
             }
-            Part("Den",new Vector2(23.45f,1.33f),.9f,.66f,Ink,-1);
-            _hunter = new GameObject("Hunter").transform;
-            _hunter.SetParent(transform,false);
-            Part("Shell",Vector2.zero,.84f,.38f,Ink,42,_hunter);
-            for (int i=0;i<4;i++)
-            {
-                float x = i*.19f-.3f;
-                Part("Claw",new Vector2(x,-.19f),.075f,.28f,Rust,41,_hunter).localRotation =
-                    Quaternion.Euler(0,0,i<2 ? -30 : 30);
-                Part("Spine",new Vector2(x,.2f),.11f,.27f,Ink,41,_hunter).localRotation =
-                    Quaternion.Euler(0,0,32);
-            }
-            _eye = Part("Eye",new Vector2(.21f,.045f),.23f,.077f,Rust,43,_hunter).GetComponent<SpriteRenderer>();
-            _jaw = Part("Mandible",new Vector2(.4f,-.11f),.24f,.08f,Rust,43,_hunter);
             for (int i=0;i<_stones.Length;i++)
             {
                 _rocks[i] = Part("Shard",Vector2.zero,.3f,.3f,Rust,50);
@@ -98,13 +91,33 @@ namespace Chain.Runtime.Disaster
             Change(cycle.State);
         }
 
+        private Predator CreateHunter(float left,float right)
+        {
+            var p = new Predator { Brain = new StormRules.Hunter(left,right,_t) };
+            Part("Den",new Vector2(right,1.33f),.9f,.66f,Ink,-1);
+            p.Body = new GameObject("Hunter").transform;
+            p.Body.SetParent(transform,false);
+            Part("Shell",Vector2.zero,.84f,.38f,Ink,42,p.Body);
+            for (int i=0;i<4;i++)
+            {
+                float x = i*.19f-.3f;
+                Part("Claw",new Vector2(x,-.19f),.075f,.28f,Rust,41,p.Body).localRotation =
+                    Quaternion.Euler(0,0,i<2 ? -30 : 30);
+                Part("Spine",new Vector2(x,.2f),.11f,.27f,Ink,41,p.Body).localRotation =
+                    Quaternion.Euler(0,0,32);
+            }
+            p.Eye = Part("Eye",new Vector2(.21f,.045f),.23f,.077f,Rust,43,p.Body).GetComponent<SpriteRenderer>();
+            p.Jaw = Part("Mandible",new Vector2(.4f,-.11f),.24f,.08f,Rust,43,p.Body);
+            return p;
+        }
+
         private void Change(Phase phase)
         {
             _level = StormRules.Level(phase);
             if (phase==Phase.Active)
             {
                 _random = new System.Random(_cycle.Checkpoint.seed);
-                _brain.Reset();
+                foreach (var p in _predators) p.Brain.Reset();
                 _time = 0;
                 for (int i=0;i<_flock.Length;i++)
                 {
@@ -112,7 +125,7 @@ namespace Chain.Runtime.Disaster
                     _flock[i].gameObject.SetActive(true);
                 }
             }
-            ReturningCount = _level>=3 ? 18 : _level*6;
+            ReturningCount = Mathf.Min(3,_level)*Zone.Count*2;
             if (phase!=Phase.Disaster)
             {
                 _countdown = 0;
@@ -139,7 +152,7 @@ namespace Chain.Runtime.Disaster
                 if (line.gameObject.activeSelf!=visible) line.gameObject.SetActive(visible);
                 if (!visible) continue;
                 float speed = (.6f+_level*_level*.9f)*(1+i%5*.08f);
-                line.position = new Vector3(room*20+Mathf.Repeat(i*7.39f+direction*_time*speed,20),
+                line.position = new Vector3(room*Zone.Width+Mathf.Repeat(i*7.39f+direction*_time*speed,20),
                     .35f+Mathf.Repeat(i*4.71f+.22f*Mathf.Sin(i+_time*2),11.4f),0);
                 line.localScale = new Vector3(.075f+_level*_level*.067f*gust,.024f,1);
             }
@@ -161,14 +174,18 @@ namespace Chain.Runtime.Disaster
         {
             _time += dt;
             Atmosphere(dt,room);
-            bool hit = _brain.Step(dt,_level,player.X,player.Y,safe);
+            bool hit = false;
+            foreach (var p in _predators)
+            {
+                hit |= p.Brain.Step(dt,_level,player.X,player.Y,safe);
+                bool hunting = p.Brain.State==Behavior.Chase;
+                p.Body.gameObject.SetActive(p.Brain.State!=Behavior.Hidden);
+                p.Body.localScale = new Vector3(p.Brain.Facing,1,1);
+                p.Body.position = new Vector3(p.Brain.X,1.35f+.035f*Mathf.Sin(_time*(hunting ? 28 : 12)),0);
+                p.Eye.color = p.Brain.State==Behavior.Alert ? Color.white : Rust;
+                p.Jaw.localRotation = Quaternion.Euler(0,0,hunting ? -35 : 0);
+            }
             HitCause = hit ? SurvivalCycle.DeathCause.Hunter : SurvivalCycle.DeathCause.Unknown;
-            bool hunting = _brain.State==Behavior.Chase;
-            _hunter.gameObject.SetActive(_brain.State!=Behavior.Hidden);
-            _hunter.localScale = new Vector3(_brain.Facing,1,1);
-            _hunter.position = new Vector3(_brain.X,1.35f+.035f*Mathf.Sin(_time*(hunting ? 28 : 12)),0);
-            _eye.color = _brain.State==Behavior.Alert ? Color.white : Rust;
-            _jaw.localRotation = Quaternion.Euler(0,0,hunting ? -35 : 0);
             if (_cycle.State!=Phase.Disaster) return hit;
             _countdown -= dt;
             ActiveRocks = 0;
@@ -177,7 +194,7 @@ namespace Chain.Runtime.Disaster
                 ref var stone = ref _stones[i];
                 if (!stone.Active && _countdown<=0)
                 {
-                    float x = Mathf.Clamp(player.X+(float)_random.NextDouble()*3-1.5f,room*20+.55f,room*20+19.45f);
+                    float x = Mathf.Clamp(player.X+(float)_random.NextDouble()*3-1.5f,room*Zone.Width+.55f,room*Zone.Width+19.45f);
                     stone.Start(x,_t.warning,_terrain);
                     _countdown = Mathf.Max(.2f,_t.interval);
                 }

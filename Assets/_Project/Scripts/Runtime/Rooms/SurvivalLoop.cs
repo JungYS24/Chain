@@ -1,3 +1,4 @@
+using Zone = Chain.Core.Rooms.ThanatosJeyaZone;
 using System.IO;
 using Chain.Core.Cycle;
 using UnityEngine;
@@ -14,14 +15,8 @@ namespace Chain.Runtime.Rooms
         private static readonly Color Chemical = new Color(.95f,.47f,.92f);
         private static readonly Color Ice = new Color(.36f,.94f,.9f);
         private static readonly Color Dark = new Color(.035f,.067f,.10f);
-        private static readonly float[] Doors = { 1,58 };
-        private readonly Vector2[] _sites = {
-            new Vector2(4,1.5f), new Vector2(7.5f,3.1f), new Vector2(10.5f,1.5f),
-            new Vector2(13.5f,4.5f), new Vector2(22,1.5f), new Vector2(30.5f,6.5f),
-            new Vector2(39,1.5f), new Vector2(43.5f,4.5f), new Vector2(48.5f,6.5f),
-            new Vector2(53.5f,8.5f), new Vector2(56,1.5f)
-        };
-        private readonly SpriteRenderer[] _lights = new SpriteRenderer[2];
+        public Zone Layout { get; private set; }
+        private readonly SpriteRenderer[] _lights = new SpriteRenderer[Zone.ShelterCount];
         private GameObject[] _items;
         private SurvivalCycle.Rules _rules;
         private Sprite _pixel;
@@ -35,11 +30,11 @@ namespace Chain.Runtime.Rooms
         public SurvivalCycle Cycle { get; private set; }
         public static int ShelterAt(float x,float y)
         {
-            for (int i=0;i<Doors.Length;i++)
-                if (Mathf.Abs(x-Doors[i])<=.84f && Mathf.Abs(y-1)<.25f) return i;
+            for (int i=0;i<Zone.ShelterCount;i++)
+                if (Mathf.Abs(x-Zone.Door(i))<=.84f && Mathf.Abs(y-1)<.25f) return i;
             return -1;
         }
-        public float SpawnX => Doors[Cycle.Checkpoint.shelter];
+        public float SpawnX => Zone.Door(Cycle.Checkpoint.shelter);
 
         public void Initialize(Sprite pixel, SurvivalCycle.Rules rules, string path)
         {
@@ -47,11 +42,12 @@ namespace Chain.Runtime.Rooms
             _rules = rules;
             _path = path;
             Cycle = new SurvivalCycle(rules,ReadSave());
+            Layout = new Zone(Cycle.Checkpoint.seed);
             Cycle.Changed += Change;
             _font = Font.CreateDynamicFontFromOSFont(new[]{"Malgun Gothic","Apple SD Gothic Neo","Noto Sans CJK KR","Arial"},24);
-            for (int i=0;i<Doors.Length;i++)
+            for (int i=0;i<Zone.ShelterCount;i++)
             {
-                var pos = new Vector2(Doors[i],2.1f);
+                var pos = new Vector2(Zone.Door(i),2.1f);
                 Tile(transform,pos,1.8f,2.2f,Dark,-1);
                 for (int side=-1;side<=1;side+=2)
                     Tile(transform,pos+Vector2.right*side*.85f,.065f,2.2f,Ice,0);
@@ -59,14 +55,14 @@ namespace Chain.Runtime.Rooms
                 _lights[i] = Tile(transform,pos+Vector2.up*.74f,.29f,.29f,Ice,1);
                 _lights[i].transform.rotation = Quaternion.Euler(0,0,45);
             }
-            _items = new GameObject[_sites.Length];
-            for (int i=0;i<_sites.Length;i++)
+            _items = new GameObject[Layout.Sites.Length];
+            for (int i=0;i<Layout.Sites.Length;i++)
             {
                 bool food = TypeAt(i)==Item.Food;
-                var body = Tile(transform,_sites[i],.32f,.32f,food ? Food : Chemical,2);
+                var body = Tile(transform,PositionAt(i),.32f,.32f,food ? Food : Chemical,2);
                 _items[i] = body.gameObject;
-                Tile(body.transform,_sites[i]+Vector2.up*.25f,food ? .075f : .19f,.12f,food ? Food : Chemical,2);
-                Tile(body.transform,_sites[i],.16f,.065f,Dark,3);
+                Tile(body.transform,PositionAt(i)+Vector2.up*.25f,food ? .075f : .19f,.12f,food ? Food : Chemical,2);
+                Tile(body.transform,PositionAt(i),.16f,.065f,Dark,3);
                 if (!food) body.transform.rotation = Quaternion.Euler(0,0,45);
             }
         }
@@ -83,7 +79,8 @@ namespace Chain.Runtime.Rooms
             return r;
         }
 
-        private static Item TypeAt(int i) => i==3 || i==5 || i==8 ? Item.Phenethylamine : Item.Food;
+        private Item TypeAt(int i) => Layout.Sites[i].Type;
+        private Vector2 PositionAt(int i) => new Vector2(Layout.Sites[i].X,Layout.Sites[i].Y);
 
         private SurvivalCycle.Progress ReadSave()
         {
@@ -108,6 +105,11 @@ namespace Chain.Runtime.Rooms
 
         private void Change(Phase phase)
         {
+            if (phase==Phase.Active && Layout.Seed!=Cycle.Checkpoint.seed)
+            {
+                Layout.Apply(Cycle.Checkpoint.seed);
+                for (int i=0;i<_items.Length;i++) _items[i].transform.position = PositionAt(i);
+            }
             if (Cycle.Paused)
             {
                 _delay = phase==Phase.Sleeping ? 1.5f : 2.8f;
@@ -138,13 +140,13 @@ namespace Chain.Runtime.Rooms
             }
             _door = ShelterAt(feet.x,feet.y);
             _near = -1;
-            for (int i=0;i<Doors.Length;i++)
+            for (int i=0;i<Zone.ShelterCount;i++)
             {
 
                 _lights[i].color = Cycle.Ready(i) ? Food : Ice;
             }
-            for (int i=0;i<_sites.Length;i++)
-                if (_items[i].activeSelf && (_sites[i]-feet-Vector2.up*.5f).sqrMagnitude<1f) _near=i;
+            for (int i=0;i<Layout.Sites.Length;i++)
+                if (_items[i].activeSelf && (PositionAt(i)-feet-Vector2.up*.5f).sqrMagnitude<1f) _near=i;
             _notice -= dt;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             if (keys!=null)

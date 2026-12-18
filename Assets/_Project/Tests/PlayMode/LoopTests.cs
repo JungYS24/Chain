@@ -42,24 +42,29 @@ namespace Chain.Tests.PlayMode
                 yield return Press(Key.E,56,1);
                 Assert.AreEqual(3,loop.Cycle.Food);
                 Assert.AreEqual(1,loop.Cycle.Chemical);
-                yield return Press(Key.E,58,1);
+                yield return Press(Key.E,178,1);
                 Assert.IsTrue(loop.Cycle.Ready(1));
-                yield return Press(Key.H,58,1);
+                yield return Press(Key.H,178,1);
                 Assert.AreEqual(Phase.Sleeping,loop.Cycle.State);
                 Assert.IsTrue(loop.Advance(2,Vector2.zero,null));
-                Assert.AreEqual(58,loop.SpawnX);
+                Assert.AreEqual(178,loop.SpawnX);
+                Assert.AreEqual(loop.Cycle.Checkpoint.seed,loop.Layout.Seed);
+                Assert.AreEqual(4.9f,loop.Layout.Sites[1].Y,.001f);
                 yield return Press(Key.E,39,1);
                 Assert.AreEqual(1,loop.Cycle.Food);
                 var restored = root.AddComponent<SurvivalLoop>();
                 restored.Initialize(null,settings.Cycle,path);
                 Assert.AreEqual(2,restored.Cycle.Checkpoint.cycle);
-                Assert.AreEqual(58,restored.SpawnX);
+                Assert.AreEqual(178,restored.SpawnX);
+                Assert.AreEqual(loop.Layout.Seed,restored.Layout.Seed);
                 Assert.AreEqual(0,restored.Cycle.Food);
                 loop.Advance(781,new Vector2(39,1),null);
                 Assert.AreEqual(Phase.IdealWorld,loop.Cycle.State);
                 Assert.AreEqual(0,loop.Cycle.Food);
                 Assert.IsTrue(loop.Advance(3,Vector2.zero,null));
-                Assert.AreEqual(58,loop.SpawnX);
+                Assert.AreEqual(178,loop.SpawnX);
+                Assert.AreEqual(loop.Cycle.Checkpoint.seed,loop.Layout.Seed);
+                Assert.AreEqual(4.9f,loop.Layout.Sites[1].Y,.001f);
                 Assert.AreEqual(2,loop.Cycle.Checkpoint.cycle);
             }
             finally

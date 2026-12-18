@@ -39,7 +39,7 @@ namespace Chain.Tests.PlayMode
                 Assert.IsTrue(c.Hibernate(0));
                 c.Wake();
                 log.Spawn(1,1,0);
-                log.Position(3,1,-1);
+                log.Position(351,1,-1);
                 c.Tick(780,-1);
                 Assert.IsFalse(log.Failed);
             }
@@ -61,6 +61,7 @@ namespace Chain.Tests.PlayMode
             Assert.AreEqual("1",deaths[0][15]);
             Assert.AreEqual("Disaster",deaths[1][9]);
             Assert.AreEqual("3",deaths[1][4]);
+            Assert.AreEqual("17",deaths[1][10]);
             var sleep = rows.Single(r=>r[8]=="hibernate");
             Assert.AreEqual("1",sleep[5]);
             Assert.AreEqual("1",sleep[16]);

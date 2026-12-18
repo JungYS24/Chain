@@ -29,7 +29,7 @@ namespace Chain.Core.Cycle
             public bool Valid => cycle > 0 && cycle < int.MaxValue && shelter >= 0 && shelter < ShelterCount;
         }
 
-        public const int ShelterCount = 2;
+        public const int ShelterCount = Chain.Core.Rooms.ThanatosJeyaZone.ShelterCount;
         private readonly int[] _food = new int[ShelterCount], _chemical = new int[ShelterCount];
         private readonly Rules _rules;
         private Progress _progress;

@@ -1,3 +1,4 @@
+using Zone = Chain.Core.Rooms.ThanatosJeyaZone;
 using UnityEngine;
 using Chain.Runtime.Playtest;
 using DeathCause = Chain.Core.Cycle.SurvivalCycle.DeathCause;
@@ -12,15 +13,10 @@ namespace Chain.Runtime.Rooms
     {
         [SerializeField] private MovementSettings _settings;
         [SerializeField] private Camera _view;
-        private const int Width = 20;
-        private readonly Block[] _blocks =
-        {
-            new Block(-1,0,1,15), new Block(60,0,1,15),
-            new Block(0,-1,24,2), new Block(27,-1,7,2), new Block(37,-1,23,2),
-            new Block(6,1,3,1.6f), new Block(12,1,3,3),
-            new Block(29,1,3,5), new Block(42,1,3,3),
-            new Block(47,1,3,5), new Block(52,1,3,7)
-        };
+        private const int Width = Zone.Width;
+        private Block[] _blocks;
+        private Transform[] _stones, _edges;
+        private int _drawnSeed;
         public Keyboard InputDevice { get; set; }
         public float PlayerX => _motor.X;
         private PlaytestLog _log;
@@ -64,24 +60,26 @@ namespace Chain.Runtime.Rooms
             _view.orthographic = true;
             _view.clearFlags = CameraClearFlags.SolidColor;
             _view.backgroundColor = new Color(.025f,.045f,.07f);
-            for (int i=0; i<3; i++)
+            for (int i=0; i<Zone.Count; i++)
             {
-                Draw("Shaft", i*Width,0,Width,12,new Color(.09f,.18f+i*.035f,.24f),-4);
+                int region = i/6;
+                Color tint = region==0 ? new Color(.10f,.22f,.28f) :
+                    region==1 ? new Color(.13f,.27f,.22f) : new Color(.27f,.17f,.26f);
+                Color lamp = region==0 ? Color.cyan : region==1 ? new Color(.83f,1,.57f) : new Color(1,.58f,.34f);
+                Draw("Shaft",i*Width,0,Width,12,Color.Lerp(tint,Color.black,.045f*(i%4)), -4);
                 for (int j=0; j<5; j++)
                 {
                     float x = i*Width+j*4+1;
+                    float y = 8.5f+((i+j*2)%5)*.55f;
+                    if (region==1) Draw("Pipe",x,y-2,4,.17f,new Color(.08f,.2f,.17f),-3);
+                    if (region==2) Draw("Brace",x-1,y-2,.23f,6,new Color(.16f,.11f,.19f),-3).rotation = Quaternion.Euler(0,0,-30);
                     Draw("Pillar",x,0,1,12,new Color(.07f,.13f,.18f),-3);
-                    Draw("Light",x,10,1,.09f,Color.cyan,-2);
+                    Draw("Light",x,y,1,.09f,lamp,-2);
                 }
-            }
-            foreach (var b in _blocks)
-            {
-                Draw("Stone", b.Left,b.Bottom,b.Right-b.Left,b.Top-b.Bottom,new Color(.04f,.07f,.1f),0);
-                Draw("Edge", b.Left,b.Top-.09f,b.Right-b.Left,.09f,new Color(.53f,.81f,.76f),1);
             }
             _hero = new GameObject("Runner").AddComponent<CreatureRig>();
             _hero.transform.SetParent(transform,false);
-            _hero.Initialize(_settings,_blocks);
+
             _loop = gameObject.AddComponent<SurvivalLoop>();
             string path = Application.isBatchMode ? null : System.IO.Path.Combine(Application.persistentDataPath,"chain-cycle.json");
             string directory = System.IO.Path.GetFullPath(System.IO.Path.Combine(Application.dataPath,"..","PlaytestLogs"));
@@ -89,6 +87,16 @@ namespace Chain.Runtime.Rooms
             path = Application.isBatchMode ? null : System.IO.Path.Combine(Application.dataPath,"..","chain-cycle.json");
 #endif
             _loop.Initialize(_pixel,_settings.Cycle,path);
+            _blocks = _loop.Layout.Blocks;
+            _stones = new Transform[_blocks.Length];
+            _edges = new Transform[_blocks.Length];
+            for (int i=0;i<_blocks.Length;i++)
+            {
+                _stones[i] = Draw("Stone",0,0,1,1,new Color(.04f,.07f,.1f),0);
+                _edges[i] = Draw("Edge",0,0,1,1,new Color(.53f,.81f,.76f),1);
+            }
+            SyncTerrain();
+            _hero.Initialize(_settings,_blocks);
             if (!Application.isEditor || !Application.isBatchMode)
                 _log = new PlaytestLog(_loop.Cycle,directory);
             _weather = gameObject.AddComponent<Chain.Runtime.Disaster.JeyaWeather>();
@@ -100,9 +108,24 @@ namespace Chain.Runtime.Rooms
 #endif
         }
 
+        private void SyncTerrain()
+        {
+            _drawnSeed = _loop.Layout.Seed;
+            for (int i=0;i<_blocks.Length;i++)
+            {
+                var b = _blocks[i];
+                float mid = (b.Left+b.Right)/2;
+                _stones[i].position = new Vector3(mid,(b.Bottom+b.Top)/2,0);
+                _stones[i].localScale = new Vector3(b.Right-b.Left,b.Top-b.Bottom,1);
+                _edges[i].position = new Vector3(mid,b.Top-.045f,0);
+                _edges[i].localScale = new Vector3(b.Right-b.Left,.09f,1);
+            }
+        }
+
         private void Respawn(float x,bool reset=false)
         {
-            _room = Mathf.Clamp((int)(x/Width),0,2);
+            if (_drawnSeed!=_loop.Layout.Seed) SyncTerrain();
+            _room = Zone.RoomAt(x);
             _motor = new Motor(x,1);
             _log?.Spawn(x,1,SurvivalLoop.ShelterAt(x,1),reset);
             _axis = _vertical = 0;
@@ -168,7 +191,7 @@ namespace Chain.Runtime.Rooms
                 return;
             }
             _hero.Pose(_motor,_axis,Time.fixedDeltaTime);
-            _room = Mathf.Clamp((int)(_motor.X/Width),0,2);
+            _room = Zone.RoomAt(_motor.X);
             Place();
         }
 
